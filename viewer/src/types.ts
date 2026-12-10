@@ -39,6 +39,12 @@ export interface MuseEncoreViewerToolbarGroups {
      * side with the differences marked in two blue tones, as a split screen or as an overlay; default false
      */
     compare?: boolean
+    /**
+     * the instruments button (not in MuseScore's viewer): a list of the score's instruments with checkboxes and
+     * "Select all" / "Unselect all", to choose the instruments that are shown (the score is laid out again; hidden
+     * instruments are still played, like in MuseScore); default false
+     */
+    instruments?: boolean
     /** print (vector pages on sheets of the score's page size); default true */
     print?: boolean
     /** full screen; default true */
@@ -127,6 +133,16 @@ export interface MuseEncoreScoreInfo {
     pageCount: number
 }
 
+/** an instrument (part) of the score */
+export interface MuseEncoreInstrument {
+    /** the index of the part in the score */
+    index: number
+    /** the part's name */
+    name: string
+    /** the instrument is shown */
+    visible: boolean
+}
+
 /** the score's source: a URL, the file's data or a File/Blob */
 export type MuseEncoreScoreSource = string | URL | ArrayBuffer | Uint8Array | Blob
 
@@ -172,6 +188,13 @@ export interface MuseEncoreViewer {
     setCountIn(on: boolean): void
     print(): Promise<void>
     toggleFullScreen(): void
+    /** the instruments of the score (parts, in score order) with their names and whether they are shown */
+    instruments(): MuseEncoreInstrument[]
+    /**
+     * shows only the instruments with the given indices (of `instruments()`) and lays out the score again; `null` shows
+     * all instruments. Hidden instruments are still played (like in MuseScore)
+     */
+    setShownInstruments(indices: readonly number[] | null): Promise<void>
     /**
      * compares the open score (A) with another one (B), read only: side by side (what only A has in light blue, what
      * only B has in a firmer blue), as a split screen or as an overlay; asks for the instruments to compare if they differ

@@ -9,10 +9,10 @@
 /// <reference types="vite/client" />
 import {
     centerTargetBounds, NONE_DEVICE_ID, nextPlayedMeasureTicks, playalongMeasureBounds, drawContinuousPanel, drawPage, drawPageSvg, firstPageIsRight, initEngravingFonts, layoutScore, onImageDecoded, openFileAccept, openScoreFile, scoreBaseName, pageCount,
-    commentMarkers, pageSize, playbackCursorBounds, scoreComments, scoreTitle, setViewMode as setScoreViewMode, SvgGlyphDefs, withPageView, type MasterScore,
+    commentMarkers, diffInstruments, pageSize, playbackCursorBounds, scoreComments, scoreTitle, setViewMode as setScoreViewMode, SvgGlyphDefs, withPageView, type MasterScore,
 } from '../../src/index'
 import { centerViewOnMeasureOrPage } from '../../shared/centerview'
-import { CENTER_ICON, COMPARE_ICON, svgIcon } from '../../shared/icons'
+import { CENTER_ICON, COMPARE_ICON, svgIcon, GUITAR_ICON } from '../../shared/icons'
 import { ScoreDiffView } from '../../shared/diff/diffview'
 import { useAppColors } from '../../shared/colors'
 import { CommentMarkersView } from '../../shared/comments/markers'
@@ -28,7 +28,7 @@ import { ViewerMixer } from './mixer'
 import { ViewerPlayalong, type ViewerPlayalongState } from './playalong'
 import { MAX_TEMPO_MULTIPLIER, MIN_TEMPO_MULTIPLIER, ViewerPlayback, type ViewerPlaybackState } from './playback'
 import type {
-    ContinuousView, MuseEncoreScoreInfo, MuseEncoreScoreSource, MuseEncoreViewer as IMuseEncoreViewer, MuseEncoreViewerOptions,
+    ContinuousView, MuseEncoreInstrument, MuseEncoreScoreInfo, MuseEncoreScoreSource, MuseEncoreViewer as IMuseEncoreViewer, MuseEncoreViewerOptions,
     MuseEncoreViewerToolbarGroups, MuseEncoreViewSettings,
 } from './types'
 import css from './viewer.css?inline'
@@ -173,7 +173,7 @@ const VIEW_MODES: Record<ContinuousView, ViewerViewMode> = {
 }
 
 const DEFAULT_GROUPS: Required<MuseEncoreViewerToolbarGroups> = {
-    file: false, pageNavigation: true, pageView: true, zoom: true, playback: false, speedAndMetronome: false, playalong: false, compare: false, print: true, fullScreen: true,
+    file: false, pageNavigation: true, pageView: true, zoom: true, instruments: false, playback: false, speedAndMetronome: false, playalong: false, compare: false, print: true, fullScreen: true,
 }
 
 // MuseScore's icon codes (src/framework/ui/view/iconcodes.h)
@@ -225,6 +225,10 @@ function template(appTitle: string): string {
         <select id="zoom" title="Zoom" aria-label="Zoom"></select>
         <button id="zoom-in" class="icon" title="Zoom in (Ctrl++)" aria-label="Zoom in">${ICON.zoomIn}</button>
         <button id="center" class="icon" title="Center measure" aria-label="Center measure">${ICON.center}</button>
+    </div>
+
+    <div class="group" data-group="instruments">
+        <button id="instruments" class="icon" title="Instruments…" aria-label="Instruments" aria-haspopup="dialog">${svgIcon(GUITAR_ICON)}</button>
     </div>
 
     <div class="group" data-group="playback">
@@ -328,6 +332,14 @@ function template(appTitle: string): string {
     <form method="dialog"><button class="primary">Close</button></form>
 </dialog>
 
+<!-- not in MuseScore's viewer: the instruments shown -->
+<dialog id="instruments-dialog" class="instruments-dialog" aria-labelledby="instruments-title">
+    <h2 id="instruments-title">Instruments</h2>
+    <p class="muted">Choose the instruments to show.</p>
+    <ul id="instruments-list" class="instruments-list"></ul>
+    <form method="dialog" class="dialog-buttons"><button id="instruments-all" type="button" class="secondary">Select all</button><button value="cancel" class="secondary">Cancel</button><button id="instruments-ok" value="ok" class="primary" autofocus>OK</button></form>
+</dialog>
+
 <dialog id="about-dialog" class="about" aria-label="About MuseEncore Viewer">
     <div class="about-logo" aria-hidden="true">${logoSvg.replace(/^[\s\S]*?(?=<svg)/, '')}</div>
     <h2>MuseEncore Viewer</h2>
@@ -422,12 +434,14 @@ export class MuseEncoreViewer implements IMuseEncoreViewer {
     private readonly playTime: HTMLSpanElement
     private readonly btn: Record<'open' | 'open2' | 'clear' | 'prev' | 'next' | 'layoutH' | 'layoutV' | 'spread' | 'zoomIn' | 'zoomOut'
         | 'print' | 'center' | 'fullscreen' | 'help' | 'play' | 'rewind' | 'playalong' | 'playalongPrev' | 'playalongNext' | 'playalongPractice' | 'midiSettings' | 'mixer'
-        | 'compare' | 'speed' | 'metronome' | 'countIn' | 'speedReset', HTMLButtonElement>
+        | 'compare' | 'speed' | 'metronome' | 'countIn' | 'speedReset' | 'instruments' | 'instrumentsAll' | 'instrumentsOk', HTMLButtonElement>
     private readonly speedPopup: HTMLDivElement
     private readonly speedPercent: HTMLInputElement
     private readonly speedSlider: HTMLInputElement
     private readonly tempoValue: HTMLSpanElement
     private readonly midiDialog: HTMLDialogElement
+    private readonly instrumentsDialog: HTMLDialogElement
+    private readonly instrumentsList: HTMLUListElement
     private readonly midiOn: HTMLInputElement
     private readonly midiDevice: HTMLSelectElement
     private readonly midiMessage: HTMLParagraphElement
@@ -554,7 +568,10 @@ export class MuseEncoreViewer implements IMuseEncoreViewer {
             playalong: $('playalong'), playalongPrev: $('playalong-prev'), playalongNext: $('playalong-next'),
             playalongPractice: $('playalong-practice'), midiSettings: $('midi-settings'), mixer: $('mixer-toggle'),
             compare: $('compare'), speed: $('speed'), metronome: $('metronome'), countIn: $('count-in'), speedReset: $('speed-reset'),
+            instruments: $('instruments'), instrumentsAll: $('instruments-all'), instrumentsOk: $('instruments-ok'),
         }
+        this.instrumentsDialog = $('instruments-dialog')
+        this.instrumentsList = $('instruments-list')
         this.speedPopup = $('speed-popup')
         this.speedPercent = $('speed-percent')
         this.speedSlider = $('speed-slider')
@@ -951,7 +968,7 @@ html, body { margin: 0; padding: 0; background: #fff; }
             e.preventDefault()
             return true
         }
-        if (!this.m_opts.keyboardShortcuts || this.helpDialog.open || this.aboutDialog.open || this.midiDialog.open || this.diffView) {
+        if (!this.m_opts.keyboardShortcuts || this.helpDialog.open || this.aboutDialog.open || this.midiDialog.open || this.instrumentsDialog.open || this.diffView) {
             return false
         }
         const mod = e.ctrlKey || e.metaKey
@@ -1099,6 +1116,78 @@ html, body { margin: 0; padding: 0; background: #fff; }
         this.busyEl.hidden = true
         this.root.removeAttribute('aria-busy')
         this.viewport.removeAttribute('inert')
+    }
+
+    // ---------------------------------------------------------------------------------
+    //   instruments shown (not in MuseScore's viewer: like the eye of the Instruments panel)
+    // ---------------------------------------------------------------------------------
+
+    /** the instruments of the score (parts, in score order) with their names and whether they are shown */
+    instruments(): MuseEncoreInstrument[] {
+        return this.score ? diffInstruments(this.score).map(i => ({ index: i.index, name: i.name, visible: i.visible })) : []
+    }
+
+    /**
+     * shows only the instruments with the given indices (`null`: all) and lays out the score again (like hiding an
+     * instrument in MuseScore's Instruments panel: Part::setShow); hidden instruments are still played
+     */
+    async setShownInstruments(indices: readonly number[] | null): Promise<void> {
+        const score = this.score
+        if (!score) {
+            return
+        }
+        const parts = score.parts()
+        const show = parts.map((_, i) => !indices || indices.includes(i))
+        if (parts.every((p, i) => p.show() === show[i])) {
+            return
+        }
+        // the overlay must be painted before the (synchronous) layout
+        await this.showBusy('Instruments', 'Laying out the score…')
+        try {
+            if (this.score !== score || this.m_destroyed) {
+                return
+            }
+            parts.forEach((p, i) => p.setShow(show[i]))
+            layoutScore(score)
+            ++this.layoutVersion
+            this.buildPages(true)
+            const n = this.pages.length
+            this.setStatus(`${this.fileName} · ${show.filter(Boolean).length} of ${parts.length} instruments shown · ${n} ${n === 1 ? 'page' : 'pages'}`)
+        } finally {
+            this.hideBusy()
+        }
+    }
+
+    private showInstrumentsDialog(): void {
+        if (!this.score) {
+            return
+        }
+        this.instrumentsList.replaceChildren(...this.instruments().map((inst) => {
+            const li = document.createElement('li')
+            const label = document.createElement('label')
+            const box = document.createElement('input')
+            box.type = 'checkbox'
+            box.checked = inst.visible
+            box.dataset.index = String(inst.index)
+            label.append(box, ' ', inst.name || `Instrument ${inst.index + 1}`)
+            li.appendChild(label)
+            return li
+        }))
+        this.updateInstrumentsDialog()
+        this.instrumentsDialog.returnValue = ''
+        this.instrumentsDialog.showModal()
+        this.btn.instrumentsOk.focus() // Enter: OK
+    }
+
+    private instrumentBoxes(): HTMLInputElement[] {
+        return [...this.instrumentsList.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    }
+
+    /** "Select all" / "Unselect all" (when all are checked); at least one instrument must be shown */
+    private updateInstrumentsDialog(): void {
+        const boxes = this.instrumentBoxes()
+        this.btn.instrumentsAll.textContent = boxes.every(b => b.checked) ? 'Unselect all' : 'Select all'
+        this.btn.instrumentsOk.disabled = !boxes.some(b => b.checked)
     }
 
     // ---------------------------------------------------------------------------------
@@ -1549,10 +1638,12 @@ html, body { margin: 0; padding: 0; background: #fff; }
         this.viewModeSelect.value = this.settings.viewMode
         btn.spread.disabled = !has || !pageView
         btn.spread.setAttribute('aria-pressed', String(this.spreadActive()))
-        for (const b of [btn.prev, btn.next, btn.zoomIn, btn.zoomOut, btn.center, btn.print, btn.play, btn.rewind, btn.playalong, btn.mixer, btn.compare, btn.speed]) {
+        for (const b of [btn.prev, btn.next, btn.zoomIn, btn.zoomOut, btn.center, btn.print, btn.play, btn.rewind, btn.playalong, btn.mixer, btn.compare, btn.speed, btn.instruments]) {
             b.disabled = !has
         }
         this.playPosition.disabled = !has
+        // marked like a pressed button while only some of the instruments are shown
+        btn.instruments.classList.toggle('on', !!this.score?.parts().some(p => !p.show()))
         // the continuous views have one page: no page layout
         btn.layoutH.disabled = btn.layoutV.disabled = !has || !pageView
         // nor page navigation or centering of a page
@@ -2476,6 +2567,33 @@ html, body { margin: 0; padding: 0; background: #fff; }
         on(btn.playalongNext, 'click', () => this.playalong?.step(1))
         on(btn.playalongPractice, 'click', () => this.playalong?.togglePractice())
         on(btn.midiSettings, 'click', () => this.midiDialog.showModal())
+        on(btn.instruments, 'click', () => this.showInstrumentsDialog())
+        on(btn.instrumentsAll, 'click', () => {
+            const boxes = this.instrumentBoxes()
+            const all = boxes.every(b => b.checked)
+            for (const b of boxes) {
+                b.checked = !all
+            }
+            this.updateInstrumentsDialog()
+            // all checked: OK (Enter); none: the first checkbox, to check the instruments to show
+            const focus = all ? boxes[0] : btn.instrumentsOk
+            focus?.focus()
+        })
+        on(this.instrumentsList, 'change', () => this.updateInstrumentsDialog())
+        // Enter on a checkbox (outside the dialog's form) confirms like OK
+        on(this.instrumentsList, 'keydown', (e) => {
+            if ((e as KeyboardEvent).key === 'Enter' && !btn.instrumentsOk.disabled) {
+                e.preventDefault()
+                this.instrumentsDialog.close('ok')
+            }
+        })
+        on(this.instrumentsDialog, 'close', () => {
+            viewport.focus({ preventScroll: true })
+            if (this.instrumentsDialog.returnValue === 'ok') {
+                const shown = this.instrumentBoxes().filter(b => b.checked).map(b => Number(b.dataset.index))
+                void this.setShownInstruments(shown)
+            }
+        })
         on(btn.mixer, 'click', () => this.setMixerShown(!this.mixer?.isShown()))
         on(btn.speed, 'click', () => this.toggleSpeedPopup())
         on(this.speedPopup, 'toggle', () => btn.speed.setAttribute('aria-expanded', String(this.speedPopup.matches(':popover-open'))))

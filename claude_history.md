@@ -2145,6 +2145,19 @@
 - With MuseScore 4.7.7: compare:all without regressions (mean 3.77% over 867 pages), compare:mscx 807/839 main files
   and 834/839 styles identical, compare:musicxml 50 identical and 793 identical apart from layout values (of 850).
 
+## 2026-12-09 — Viewer: choose the instruments shown
+
+- Toolbar group `instruments` (the app shows it): the Instruments dialog lists the parts (diffInstruments) with
+  checkboxes and "Select all" (left; "Unselect all" when all are checked) / Cancel / OK (disabled when none is checked;
+  it has the focus, so Enter confirms, also on a checkbox); OK calls
+  `setShownInstruments()`: Part.setShow (the eye of MuseScore's Instruments panel), layoutScore, buildPages(true). Hidden
+  instruments are still played (as in MuseScore); the choice is not saved and a new score starts with the file's.
+  API `instruments()` / `setShownInstruments(indices | null)`.
+- While only some instruments are shown (also when the file hides some), the button is marked like a pressed toggle
+  (class `on`, set by updateControls(); not aria-pressed: the button opens a dialog). The package example's configurator
+  has the `instruments` checkbox.
+- e2e tests in test/e2e/webapps.e2e.ts (viewer).
+
 ## 2026-12-09 — Viewer option overscroll
 
 - `overscroll` (MuseEncoreViewerOptions): updatePan() sets --pan-x/--pan-y. Default (undefined, 0): no space beyond the

@@ -65,6 +65,9 @@ Features that MuseEncore adds to MuseScore Studio, or that work differently:
   "Smooth panning" in the editor's settings still keeps the cursor in the middle of the continuous view. <br><br><img width="3076" height="951" alt="Screenshot 2026-11-07 at 07 48 15_2" src="https://github.com/user-attachments/assets/b5c17d88-5d30-437d-9dae-4a07e4473b3d" />
 
 
+* Viewer: the Instruments button lists the score's instruments with checkboxes and "Select all" / "Unselect all" to
+  choose the instruments shown (like the eye of MuseScore's Instruments panel; the score is laid out again; hidden
+  instruments are still played; not saved; the button is marked while only some are shown). Toolbar group `instruments`, API `instruments()` / `setShownInstruments()`.
 * Viewer option `overscroll`: how far the pages can be moved (panned, scrolled) beyond their edges when they are
   larger than the view (zoomed in). By default the viewer stops at the pages; a number allows this percentage of the
   view; `true` lets the pages be moved, like on MuseScore's canvas, until only a strip of them is visible. Pages that
@@ -115,7 +118,7 @@ Tested on desktop with latest versions of:
 
 ```sh
 git clone --recurse-submodules <repository>
-npm install
+npm install               # also sets submodule.recurse: pull/checkout update the MuseScore submodule
 npm run dev:viewer        # viewer
 npm run dev:editor        # editor
 npm test                  # library tests

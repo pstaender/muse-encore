@@ -9,7 +9,7 @@ import { MuseEncoreViewer as Viewer } from './museencoreviewer'
 import type { MuseEncoreScoreSource, MuseEncoreViewer, MuseEncoreViewerOptions } from './types'
 
 export type {
-    ContinuousView, MuseEncoreScoreInfo, MuseEncoreScoreSource, MuseEncoreViewer, MuseEncoreViewerOptions, MuseEncoreViewerToolbarGroups,
+    ContinuousView, MuseEncoreInstrument, MuseEncoreScoreInfo, MuseEncoreScoreSource, MuseEncoreViewer, MuseEncoreViewerOptions, MuseEncoreViewerToolbarGroups,
 } from './types'
 
 /**

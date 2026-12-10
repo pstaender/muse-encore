@@ -12,7 +12,8 @@ https://pstaender.github.io/muse-encore/); the local checkout directory may stil
 ## Reference sources
 
 - `./MuseScore` is a git submodule pinned to the reference version v4.7.7
-  (`git submodule update --init`; shallow). Read the sources there directly, e.g.
+  (`git submodule update --init`; shallow). `npm install` (prepare: tools/setup-git.ts) sets `submodule.recurse`
+  in the clone, so `git pull`/`checkout` keep the submodule at the recorded commit. Read the sources there directly, e.g.
   `MuseScore/src/engraving/rendering/score/chordlayout.cpp`. When updating the reference, move the submodule
   to the new tag, run `npm run update-musescore-version` and follow the changes file by file.
 - The reference version has one place in the code: `src/framework/global/appversion.ts` (`MUSE_APP_VERSION`,
